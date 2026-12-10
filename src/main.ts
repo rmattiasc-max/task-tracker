@@ -7,72 +7,133 @@ const tasks: string[] = [
     "Read documentation"
 ];
 
-// Lägg till en uppgift, förhindra tomma uppgifter
-const newTask: string = "Learn React";
+// ========================================
+// Functions
+// ========================================
 
-if (tasks.includes(newTask)) {
-    console.log(`
-Task already exists!
-
-`);
-} else if (newTask === "") {
-    console.log(`
-Can't add an empty task
-
-`);
-} else {
-    tasks.push(newTask);
-    console.log(`Task added: ${newTask}`);
+// Check if a task exists
+function taskExists(title: string): boolean {
+    return tasks.some((task) => task.toLowerCase() === title.toLowerCase());
 }
+
+// Add a task
+function addTask(title: string): void {
+    const trimmedTitle = title.trim();
+
+    if (trimmedTitle === "") {
+        console.log("Task title cannot be empty!");
+        return;
+    }
+
+    if (taskExists(trimmedTitle)) {
+        console.log("Task already exists!");
+        return;
+    }
+
+    tasks.push(trimmedTitle);
+
+    console.log(`Task added: ${trimmedTitle}`);
+}
+
+// Remove a task
+function removeTask(title: string): void {
+    const index = tasks.indexOf(title);
+
+    if (index === -1) {
+        console.log("Task not found!");
+        return;
+    }
+
+    tasks.splice(index, 1);
+
+    console.log(`Task removed: ${title}`);
+}
+
+// Get the number of tasks
+function getTaskCount(taskList: string[] = tasks): number {
+    return taskList.length;
+}
+
+// Search for tasks
+function searchTasks(query: string): string[] {
+    const result = tasks.filter((task) => task.toLowerCase().includes(query.toLowerCase()));
+    return result;
+}
+
+// Get a sorted copy of the task list
+function getSortedTasks(): string[] {
+    return tasks.toSorted();
+}
+
+// Display a task list
+function displayTasks(taskList: string[] = tasks): void {
+    console.log(`
+================================
+          TASK TRACKER
+================================
+`);
+
+if (taskList.length === 0) {
+    console.log('There are no tasks to display.')
+    return;
+}
+
+taskList.forEach((task, index) => console.log(`${index + 1}. ${task}`));
+
+    console.log(`
+--------------------------------
+Total tasks: ${getTaskCount(taskList)}
+================================
+`);
+}
+
+// Get a copy of the task list
+function getBackup(): string[] {
+    return [...tasks];
+}
+
+// Clear the task list
+function clearTasks(): void {
+    tasks.splice(0);
+    console.log("All tasks removed!");
+}
+
+// Get a task list in upper case
+function getTaskTitles(input: string[] = tasks): string[] {
+    return input.map((task) => task.toUpperCase());
+}
+
+// Get a list of task title string lengths
+function getTaskTitleLengths(input: string[] = tasks): number[] {
+    return input.map((task) => task.length);
+}
+
+function hasLongTasks(input: number): boolean {
+    return tasks.some((task) => task.length > input);
+}
+
+function getTotalCharacters(input: string[] = tasks): number {
+    return input.reduce((accumulator, currentValue) => accumulator + currentValue.length, 0);
+}
+
+// ========================================
+// Application
+// ========================================
+
+// Lägg till en uppgift, förhindra tomma uppgifter
+addTask("Learn React");
 
 // Ta bort en uppgift
-const taskToRemove = "Practice CSS";
-
-const index = tasks.indexOf(taskToRemove);
-
-if (index === -1) {
-    console.log("Task not found!")
-} else {
-    tasks.splice(index, 1);
-    console.log(`Task removed: ${taskToRemove}`);
-}
+removeTask("Practice CSS");
 
 // Sök efter en uppgift
-const searchTask = "Learn Git";
-const message = tasks.includes(searchTask) ? 
-`Search: ${searchTask} 
-Result: Task found!` :
-`Search: ${searchTask}
-Result: Task not found!`;
-console.log(message);
+searchTasks("Learn Git");
 
 // Presentera alla uppgifter
-console.log(
-    `
-================================
-         TASK TRACKER
-================================
-
-    `            
-);
-
-if (tasks.length === 0) {
-    // Hantera en tom uppgiftslista
-    console.log("No tasks available.\n");
-} else {
-    for (let i = 0; i < tasks.length; i++) {
-        console.log(`${i + 1}. ${tasks[i]}`);
-    }
-}
-
-console.log(`
---------------------------------
-Total tasks: ${tasks.length}
-================================
-`);
+displayTasks();
 
 // Skapa en kopia av uppgiftslistan
-const backupTasks = [...tasks];
+const backupTasks = getBackup();
 backupTasks.push("Learn GraphQL");
 
 console.log("Tasks array:")
@@ -81,22 +142,7 @@ console.log("Backup tasks array:")
 console.log(backupTasks);
 
 // Visa uppgifterna i omvänd ordning
-console.log(`
-================================
-    REVERSED TASK TRACKER
-================================
-
-`);
-
-for (let i = tasks.length - 1; i >= 0; i--) {
-    console.log(`${i + 1}. ${tasks[i]}`);
-}
-
-console.log(`
---------------------------------
-Total tasks: ${tasks.length}
-================================
-`);
+displayTasks(tasks.toReversed());
 
 const tasksWithEmptyStrings: string[] = [
     "Learn TypeScript",
@@ -108,86 +154,37 @@ const tasksWithEmptyStrings: string[] = [
     ""
 ];
 
-console.log(`
-=====================================
-TASK TRACKER WITH EMPTY TASKS REMOVED
-=====================================
-
-`);
-
-for (const task of tasksWithEmptyStrings) {
-    if (task === "") {
-        continue;
-    }
-     console.log(`${tasksWithEmptyStrings.indexOf(task) + 1}. ${task}`);
-}
-
-console.log(`
---------------------------------
-Total tasks: ${tasks.length}
-================================
-`);
+// Visa alla icke-tomma uppgifter
+const taskWithoutEmptyStrings = tasksWithEmptyStrings.filter((task) => task.trim() !== "");
+displayTasks(taskWithoutEmptyStrings);
 
 // Visa de tre första uppgifterna
 const firstTasks = tasks.slice(0, 3);
-
-console.log(
-    `
-================================
-  TASK TRACKER - 3 FIRST TASKS
-================================
-
-    `            
-);
-
-if (firstTasks.length === 0) {
-    // Hantera en tom uppgiftslista
-    console.log("No tasks available.\n");
-} else {
-    for (const task of firstTasks) {
-        if (task === "") {
-            continue;
-        }
-        console.log(`${firstTasks.indexOf(task) + 1}. ${task}`);
-    }
-}
-
-console.log(`
---------------------------------
-Total tasks: ${firstTasks.length}
-================================
-`);
+displayTasks(firstTasks);
 
 // Visa den första och den sista uppgiften
+const firstAndLastTasks = [tasks[0], tasks[tasks.length - 1]];
+displayTasks(firstAndLastTasks);
 
-console.log(
-    `
-===================================
-TASK TRACKER - FIRST AND LAST TASKS
-===================================
+// Clear all tasks
+clearTasks();
+displayTasks();
 
-    `            
-);
+// Add tasks to the empty list
+addTask("Learn TypeScript");
+addTask("Learn Git");
 
-let firstAndLast = 0;
-if (tasks.length === 0) {
-    // Hantera en tom uppgiftslista
-    console.log("No tasks available.\n");
-} else {
-    for (const task of tasks) {
-        if (task === "") {
-            continue;
-        }
-        if (tasks.indexOf(task) === 0 || tasks.indexOf(task) == tasks.length - 1) {
-            firstAndLast +=1;
-            console.log(`${tasks.indexOf(task) + 1}. ${task}`);
-        }
-    }
-}
+displayTasks();
 
-console.log(`
---------------------------------
-Total tasks: ${firstAndLast}
-================================
-`);
+// Display task titles in uppercase
+displayTasks(getTaskTitles());
 
+// Display task title character lengths
+displayTasks(getTaskTitleLengths().map((titleLength) => titleLength.toString()));
+
+// Log whether any task title has a long title
+console.log(hasLongTasks(20));
+console.log(hasLongTasks(7));
+
+// Log the combined number of characters in all task titles
+console.log(getTotalCharacters());
