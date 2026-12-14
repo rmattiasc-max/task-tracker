@@ -3,79 +3,34 @@
 // Types
 // ========================================
 
+type Priority = "low" | "medium" | "high";
+
+type TaskStatus = "todo" | "in-progress" | "completed";
+
 type Task = {
     id: string,
     title: string,
     description?: string,
-    priority: number,
-    isCompleted: boolean,
+    priority: Priority,
+    status: TaskStatus,
     estimatedMinutes: number,
     spentMinutes: number,
     createdAt: string,
+    dueDate?: string
 };
 
 type RequiredTaskDetails = {
     trimmedTitle: string,
-    priority: number,
     estimatedMinutes: number
 }
+
+type TaskFilter = (task: Task) => boolean;
 
 // ========================================
 // Data
 // ========================================
 
-const tasks: Task[] = [
-    {
-        id: crypto.randomUUID(),
-        title: "Learn React",
-        description: "Use the React library to build an SPA.",
-        priority: 2,
-        isCompleted: false,
-        estimatedMinutes: 120,
-        spentMinutes: 0,
-        createdAt: new Date().toISOString()
-    },
-    {
-        id: crypto.randomUUID(),
-        title: "Practice C#",
-        description: "Practice advanced C# language features.",
-        priority: 3,
-        isCompleted: false,
-        estimatedMinutes: 60,
-        spentMinutes: 0,
-        createdAt: new Date().toISOString()
-    },
-    {
-        id: crypto.randomUUID(),
-        title: "Practice GraphQL",
-        description: "Practice building applications with an alternative to REST.",
-        priority: 1,
-        isCompleted: false,
-        estimatedMinutes: 120,
-        spentMinutes: 0,
-        createdAt: new Date().toISOString()
-    },
-    {
-        id: crypto.randomUUID(),
-        title: "Practice Git",
-        description: "Practice basic Git commands",
-        priority: 1,
-        isCompleted: false,
-        estimatedMinutes: 20,
-        spentMinutes: 0,
-        createdAt: new Date().toISOString()
-    },
-    {
-        id: crypto.randomUUID(),
-        title: "Learn Java",
-        description: "Refresh and update your knowledge of Java.",
-        priority: 1,
-        isCompleted: false,
-        estimatedMinutes: 120,
-        spentMinutes: 0,
-        createdAt: new Date().toISOString()
-    }
-];
+const tasks: Task[] = [];
 
 // ========================================
 // Functions
@@ -87,28 +42,28 @@ function taskExists(title: string): boolean {
 }
 
 // Add a task
-
 function addTask(
     title: string,
-    priority: number,
+    priority: Priority,
     estimatedMinutes: number,
-    description?: string
+    description?: string,
+    dueDate?: string
 ): Task | undefined {
     const trimmedTitle = title.trim();
 
-    if (!isValidTaskDetails({ trimmedTitle, priority, estimatedMinutes })) return undefined;
+    if (!isValidTaskDetails({ trimmedTitle, estimatedMinutes })) return undefined;
 
     const task: Task = {
         id: crypto.randomUUID(),
         title: trimmedTitle,
+        description: description?.trim() || undefined,
         priority,
-        isCompleted: false,
+        status: "todo",
         estimatedMinutes: estimatedMinutes,
         spentMinutes: 0,
-        createdAt: new Date().toISOString()
+        createdAt: new Date().toISOString(),
+        dueDate: dueDate || undefined
     };
-
-    if (description) task.description = description;
 
     tasks.push(task);
     console.log(`Task added: ${trimmedTitle}`);
@@ -140,9 +95,10 @@ function getTaskById(id: string): Task|undefined {
 function updateTask(
     id: string,
     title: string,
-    priority: number,
+    priority: Priority,
     estimatedMinutes: number,
-    description?: string
+    description?: string,
+    dueDate?: string
 ): void {
     const task = getTaskById(id);
 
@@ -153,18 +109,25 @@ function updateTask(
 
     const trimmedTitle = title.trim();
 
-    if (!isValidTaskDetails({ trimmedTitle, priority, estimatedMinutes })) return;
+    if (!isValidTaskDetails({ trimmedTitle, estimatedMinutes })) {
+        console.log("Invalid task details!");
+        return
+    };
 
     task.title = trimmedTitle;
     task.priority = priority;
     task.estimatedMinutes = estimatedMinutes;
     task.description = description;
+    task.dueDate = dueDate || undefined;
 
     console.log("Task has been updated");
 }
 
-// Complete a task
-function completeTask(id: string): void {
+// Update task status
+function updateTaskStatus(
+    id: string,
+    status: TaskStatus
+): void {
     const task = getTaskById(id);
 
     if(!task) {
@@ -172,25 +135,12 @@ function completeTask(id: string): void {
         return;
     }
 
-    task.isCompleted = true;
-    console.log(`Task completed: ${task.title}`);
+    task.status = status;
+    console.log(`Updated task ${task.title}: ${status}`);
 }
 
-// Reopen a task
-function reopenTask(id: string): void {
-    const task = getTaskById(id);
-
-    if(!task) {
-        console.log("Task not found!");
-        return;
-    }
-
-    if (!task.isCompleted) {
-        console.log("Task is already open!")
-    }
-
-    task.isCompleted = false;
-    console.log(`Task reopened: ${task.title}`);
+function getTasksByStatus(status: TaskStatus): Task[] {
+    return tasks.filter((task) => task.status === status);
 }
 
 // Register spent time
@@ -221,9 +171,10 @@ function displayStatistics(): void {
     ================================
 
     Total tasks: ${tasks.length}
+    To do: ${getTasksByStatus("todo")}
+    In progress: ${getTasksByStatus("in-progress")}
     Completed: ${getCompletedTasks().length}
-    Pending: ${getPendingTasks().length}
-    Completion rate: ${tasks.length === 0 ? 0 : Math.round(getCompletedTasks().length / tasks.length)}%
+    Completion rate: ${tasks.length === 0 ? 0 : ((getCompletedTasks().length / tasks.length) * 100).toFixed(0)}%
     `
     )
 }
@@ -256,19 +207,33 @@ if (taskList.length === 0) {
     console.log('There are no tasks to display.')
 }
 
-taskList.forEach((task, index) => console.log(
+taskList.forEach((task, index) => {
+    const { 
+        title, 
+        description, 
+        priority, 
+        status, 
+        estimatedMinutes, 
+        spentMinutes, 
+        createdAt, 
+        dueDate } = task;
+
+    const displayDescription = description ?? "No description provided!";
+
+    console.log(
     `
-    ${index + 1}. ${task.title}
+    ${index + 1}. ${title}
     --------------------------------
-    Description: ${task.description || "No description provided"}
-    Priority: ${getPriorityLabel(task.priority)}
-    Status: ${getStatusLabel(task.isCompleted)}
-    Estimated time: ${task.estimatedMinutes} minutes
-    Spent time: ${task.spentMinutes} minutes
-    Remaining time: ${Math.max(task.estimatedMinutes - task.spentMinutes, 0)} minutes
-    Exceeded time: ${Math.max(task.spentMinutes - task.estimatedMinutes, 0)} minutes
-    Created: ${(new Date(task.createdAt).toLocaleString("sv-se"))}`
-));
+    Description: ${displayDescription}
+    Priority: ${getPriorityLabel(priority)}
+    Status: ${getStatusLabel(status)}
+    Estimated time: ${estimatedMinutes} minutes
+    Spent time: ${spentMinutes} minutes
+    Remaining time: ${Math.max(estimatedMinutes - spentMinutes, 0)} minutes
+    Exceeded time: ${Math.max(spentMinutes - estimatedMinutes, 0)} minutes
+    Created: ${(new Date(createdAt).toLocaleString("sv-se"))}
+    Due date: ${dueDate ?? 'No due date'}`
+)});
 
     console.log(
     `
@@ -311,41 +276,52 @@ function getTotalCharacters(input: Task[] = tasks): number {
 
 // Get a list of completed tasks
 function getCompletedTasks(): Task[] {
-    return tasks.filter((task) => task.isCompleted);
+    return getTasksByStatus("completed");
 }
 
 // Get a list of pending tasks
 function getPendingTasks(): Task[] {
-    return tasks.filter((task) => !task.isCompleted);
+    return tasks.filter((task) => task.status !== "completed");
 }
 
 // Get priority label
-function getPriorityLabel(priority: number): string {
+function getPriorityLabel(priority: Priority): string {
     switch (priority) {
-        case 1:
+        case "low":
             return "Low";
-        case 2:
-            return "medium";
-        case 3:
+        case "medium":
+            return "Medium";
+        case "high":
             return "High"
-        default:
-            return "Unknown";
     }
 }
 
 // Get status label
-function getStatusLabel(isCompleted: boolean): string {
-    return isCompleted ? "Completed" : "Not completed";
+function getStatusLabel(status: TaskStatus): string {
+    switch (status) {
+        case "todo":
+            return "ToDo";
+        case "in-progress":
+            return "In progress";
+        case "completed":
+            return "Completed";
+    }
 }
 
 // Get task by priority
-function getTasksByPriority(priority: number): Task[] {
+function getTasksByPriority(priority: Priority): Task[] {
     return tasks.filter((task) => task.priority === priority);
 }
 
 // Sort tasks by priority
-function sortTasksByPriority(taskList: Task[] = tasks): Task[] {
-    return taskList.toSorted((a, b) => b.priority - a.priority);
+function getTasksSortedByPriority(taskList: Task[] = tasks): Task[] {
+    return taskList.toSorted((a, b) => {
+        if (a.priority === "low" || (a.priority === "medium" && b.priority === "high")) {
+            return 1;
+        }
+
+        return -1
+    });
 }
 
 // Get total estimated minutes
@@ -360,18 +336,13 @@ function getTotalSpentMinutes(): number {
 
 // Remove completed tasks
 function removeCompletedTasks(): void {
-    tasks.forEach((task) => {if (task.isCompleted) removeTask(task.id)});
+    tasks.forEach((task) => {if (task.status === "completed") removeTask(task.id)});
 }
 
 // Validate task details
 function isValidTaskDetails(details: RequiredTaskDetails): boolean {
     if (details.trimmedTitle === "") {
         console.log("Task title cannot be empty!");
-        return false;
-    }
-
-    if (![1, 2, 3].includes(details.priority)) {
-        console.log("Task priority must be 1, 2 or 3!");
         return false;
     }
 
@@ -383,81 +354,101 @@ function isValidTaskDetails(details: RequiredTaskDetails): boolean {
     return true;
 }
 
+// Filter tasks using supplied callback
+function filterTasks(filter: TaskFilter): Task[] {
+    return tasks.filter(filter);
+}
+
 // ========================================
 // Application
 // ========================================
 
-const htmlTask = addTask("Practice HTML", 1, 60, "Practice building the structure of a web page.");
-const cssTask = addTask("Learn CSS", 2, 120, "Learn how to style a web page.");
-addTask(" ", 3, 70, "Learn how to make a web page interactive and build web applications.");
-addTask("Learn React", 3, -120, "Learn a SPA library.");
-addTask("Practice Git", 5, 40, "Practice git commands.");
+const firstTask = addTask(
+    "Learn TypeScript",
+    "high",
+    60,
+    "Practice TypeScript fundamentals"
+);
 
-displayTasks();
-const task: Task|undefined = htmlTask ? getTaskById(htmlTask.id) : undefined;
-const nonExistingTask = getTaskById("1");
-console.log(`Task with non-existing id: ${nonExistingTask}`);
+const secondTask = addTask(
+    "Practice CSS",
+    "medium",
+    45
+);
 
-if (task && cssTask) {
-    updateTask(task.id, "Practice HTML", 2, 60);
-    completeTask(task.id);
-    reopenTask(task.id);
-    addSpentTime(task.id, 20);
-    addSpentTime(task.id, 70);
-    removeTask(cssTask.id);
-    
-    console.log("Tasks after updating, completing and adding time to the HTML task and removing the CSS task:")
-    displayTasks();
-    
-    completeTask(task.id);
+const thirdTask = addTask(
+    "Learn Git",
+    "low",
+    30
+);
 
-    const matches = searchTasks("Practice");
-    const noMatches = searchTasks("Test");
-    
-    console.log("Tasks matching 'Practice':");
-    displayTasks(matches);
-    console.log("Tasks matching 'Test':");
-    displayTasks(noMatches);
-    
-    console.log("Completed tasks:");
-    displayTasks(getCompletedTasks());
-    
-    const pending = getPendingTasks();
-    console.log("Pending tasks:");
-    displayTasks(pending);
-    
-    console.log("Sorted tasks:");
-    displayTasks(getSortedTasks());
-    
-    displayStatistics()
+addTask("", "low", 30);
 
-    const backup = getBackup();
-    if (backup.length > 0) {
-        console.log("Before changing the first element of a backup:");
-        displayTasks([backup[0]]);
-        backup[0].isCompleted = !backup[0].isCompleted;
-        console.log("After changing the first element of a backup:");
-        displayTasks([backup[0]]);
-    }
+if (secondTask) {
+    updateTask(
+        secondTask.id,
+        "Practice modern CSS",
+        "high",
+        90,
+        "Practice Flexbox and Grid"
+    );
 }
 
-console.log("Tasks with priority 3:")
-displayTasks(getTasksByPriority(3));
+if (firstTask) {
+    updateTaskStatus(firstTask.id, "in-progress");
+    updateTaskStatus(firstTask.id, "todo");
+    updateTaskStatus(firstTask.id, "completed");
 
-console.log("Tasks sorted by priority:");
-displayTasks(sortTasksByPriority());
+    addSpentTime(firstTask.id, 20);
+    addSpentTime(firstTask.id, 70);
+}
 
-console.log("Total estimated minutes");
-console.log(getTotalEstimatedMinutes());
-
-console.log("Total spent minutes");
-console.log(getTotalSpentMinutes());
-
-console.log("Tasks before removing completed tasks");
 displayTasks();
 
-const taskToRemove = tasks.find((task) => task.isCompleted === false);
-if (taskToRemove) completeTask(taskToRemove.id);
-removeCompletedTasks();
-console.log("Tasks after removing completed tasks");
-displayTasks();
+if (thirdTask) {
+    removeTask(thirdTask.id);
+}
+
+addTask(
+    "Learn Git",
+    "low",
+    30
+);
+
+const matches = searchTasks("Practice");
+const noMatches = searchTasks("Learn");
+
+console.log("Tasks matching 'Practice':");
+displayTasks(matches);
+console.log("Tasks matching 'Learn':");
+displayTasks(noMatches);
+
+console.log("Sorted tasks:");
+displayTasks(getSortedTasks());
+
+console.log("Pending tasks:");
+displayTasks(getPendingTasks());
+
+const completedTasks = filterTasks(
+    (task) => task.status === "completed"
+);
+
+const highPriorityTasks = filterTasks(
+    (task) => task.priority === "high"
+);
+
+console.log("Completed tasks:");
+displayTasks(completedTasks);
+
+
+console.log("High priority tasks:");
+displayTasks(highPriorityTasks);
+
+displayStatistics();
+
+const backup = getBackup();
+console.log("Backup tasks:")
+displayTasks(backup);
+
+console.log("Tasks sorted by priority");
+displayTasks(getTasksSortedByPriority());
