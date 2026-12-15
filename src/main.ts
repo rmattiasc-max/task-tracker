@@ -162,23 +162,6 @@ function addSpentTime(id: string, minutes: number): void {
     console.log(`Added ${minutes} spent minutes to task '${task.title}'!`);
 }
 
-// Display task statistics
-function displayStatistics(): void {
-    console.log(
-    `
-    ================================
-                STATISTICS
-    ================================
-
-    Total tasks: ${tasks.length}
-    To do: ${getTasksByStatus("todo")}
-    In progress: ${getTasksByStatus("in-progress")}
-    Completed: ${getCompletedTasks().length}
-    Completion rate: ${tasks.length === 0 ? 0 : ((getCompletedTasks().length / tasks.length) * 100).toFixed(0)}%
-    `
-    )
-}
-
 // Get the number of tasks
 function getTaskCount(taskList: Task[] = tasks): number {
     return taskList.length;
@@ -193,54 +176,6 @@ function searchTasks(query: string): Task[] {
 // Get a sorted copy of the task list
 function getSortedTasks(): Task[] {
     return tasks.toSorted((a, b) => a.title.localeCompare(b.title));
-}
-
-// Display a task list
-function displayTasks(taskList: Task[] = tasks): void {
-    console.log(`
-    ================================
-            TASK TRACKER
-    ================================
-    `);
-
-if (taskList.length === 0) {
-    console.log('There are no tasks to display.')
-}
-
-taskList.forEach((task, index) => {
-    const { 
-        title, 
-        description, 
-        priority, 
-        status, 
-        estimatedMinutes, 
-        spentMinutes, 
-        createdAt, 
-        dueDate } = task;
-
-    const displayDescription = description ?? "No description provided!";
-
-    console.log(
-    `
-    ${index + 1}. ${title}
-    --------------------------------
-    Description: ${displayDescription}
-    Priority: ${getPriorityLabel(priority)}
-    Status: ${getStatusLabel(status)}
-    Estimated time: ${estimatedMinutes} minutes
-    Spent time: ${spentMinutes} minutes
-    Remaining time: ${Math.max(estimatedMinutes - spentMinutes, 0)} minutes
-    Exceeded time: ${Math.max(spentMinutes - estimatedMinutes, 0)} minutes
-    Created: ${(new Date(createdAt).toLocaleString("sv-se"))}
-    Due date: ${dueDate ?? 'No due date'}`
-)});
-
-    console.log(
-    `
-    --------------------------------
-    Total tasks: ${getTaskCount(taskList)}
-    ================================
-    `);
 }
 
 // Get a copy of the task list
@@ -360,6 +295,146 @@ function filterTasks(filter: TaskFilter): Task[] {
 }
 
 // ========================================
+// Rendering
+// ========================================
+
+function renderTasks(taskList: Task[] = tasks): void {
+    const taskListElement = document.querySelector("#task-list");
+
+    const emptyState = document.querySelector<HTMLElement>("#empty-state");
+
+    if (!taskListElement || !emptyState) {
+        return;
+    }
+
+    taskListElement.replaceChildren();
+
+    emptyState.hidden = taskList.length !== 0;
+
+    taskList.forEach((task) => {
+        const taskCard = createTaskCard(task);
+        taskListElement.append(taskCard);
+    });
+
+    const taskCount = document.querySelector("#task-count");
+
+    if (taskCount) taskCount.textContent = `${getTaskCount(taskList)} tasks`;
+}
+
+renderTasks([]);
+
+function renderStatistics(): void {
+    const totalTasks = getTaskCount();
+    
+    const inProgressTasks = getTasksByStatus("in-progress").length;
+    
+    const toDoTasks = getTasksByStatus("todo").length;
+
+    const completedTasks = getCompletedTasks().length;
+
+    const completionRate = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+
+    setElementText("#total-tasks", String(totalTasks));
+
+    setElementText("#completed-tasks", String(completedTasks));
+
+    setElementText("#in-progress-tasks", String(inProgressTasks));
+
+    setElementText("#todo-tasks", String(toDoTasks));
+
+    setElementText("#completion-rate", `${String(completionRate)}%`);
+
+    const completionProgressElement = 
+        document.querySelector<HTMLProgressElement>("#completion-progress");
+
+    if (completionProgressElement) {
+        completionProgressElement.value = completionRate;
+    }
+}
+
+function createTaskCard(task: Task): HTMLLIElement {
+    const taskCard = document.createElement("li");
+
+    taskCard.classList.add("task-card");
+    taskCard.dataset.taskId = task.id;
+
+    const header = document.createElement("div");
+    header.classList.add("task-header");
+
+    const content = document.createElement("div");
+
+    const title = document.createElement("h3");
+    title.textContent = task.title;
+
+    const description = document.createElement("p");
+    description.classList.add("task-description");
+
+    description.textContent =
+        task.description ?? "No description provided";
+
+    content.append(title, description);
+    header.append(content);
+
+    taskCard.append(header);
+
+    const meta = document.createElement("div");
+    meta.classList.add("task-meta");
+
+    const priority = document.createElement("span");
+
+    priority.classList.add("badge", `priority-${task.priority}`);
+
+    priority.textContent = `${getPriorityLabel(task.priority)} priority`
+
+    const status = document.createElement("span");
+
+    status.classList.add("badge", `status-${task.status}`);
+
+    status.textContent = getStatusLabel(task.status);
+
+    meta.append(priority, status);
+
+    taskCard.append(meta);
+
+    const timeContainer = document.createElement("div");
+    timeContainer.classList.add("task-time");
+
+    const estimatedTime = document.createElement("span");
+    estimatedTime.textContent = `Estimated: ${task.estimatedMinutes} min`;
+    const spentTime = document.createElement("span");
+    spentTime.textContent = `Spent: ${task.spentMinutes} min`;
+    const remainingTime = document.createElement("span");
+    remainingTime.textContent = `Remaining: ${Math.max(task.estimatedMinutes - task.spentMinutes, 0)} min`;
+
+    timeContainer.append(estimatedTime, spentTime, remainingTime);
+
+    if (task.spentMinutes > task.estimatedMinutes) {
+        const exceededTime = document.createElement("span");
+        exceededTime.classList.add("time-exceeded");
+        exceededTime.textContent = `Exceeded: ${task.spentMinutes - task.estimatedMinutes} min`;
+        timeContainer.append(exceededTime);
+    }
+
+    const taskDate = document.createElement("p");
+    taskDate.textContent = `Created: ${(new Date(task.createdAt)).toLocaleDateString("sv-se")}`;
+    taskDate.classList.add("task-date");
+
+    taskCard.append(timeContainer, taskDate);
+
+    return taskCard;
+}
+
+function setElementText(selector: string, text: string): void {
+    const element = document.querySelector(selector);
+
+    if (!element) {
+        return;
+    }
+
+    element.textContent = String(text);
+}
+
+// ========================================
 // Application
 // ========================================
 
@@ -373,82 +448,32 @@ const firstTask = addTask(
 const secondTask = addTask(
     "Practice CSS",
     "medium",
-    45
+    45,
+    "Practice CSS fundamentals"
 );
 
-const thirdTask = addTask(
+addTask("Practice HTML", "low", 30, "Practice HTML fundamentals");
+
+const fourthTask = addTask(
     "Learn Git",
     "low",
     30
 );
-
-addTask("", "low", 30);
-
-if (secondTask) {
-    updateTask(
-        secondTask.id,
-        "Practice modern CSS",
-        "high",
-        90,
-        "Practice Flexbox and Grid"
-    );
-}
 
 if (firstTask) {
     updateTaskStatus(firstTask.id, "in-progress");
-    updateTaskStatus(firstTask.id, "todo");
-    updateTaskStatus(firstTask.id, "completed");
-
-    addSpentTime(firstTask.id, 20);
     addSpentTime(firstTask.id, 70);
 }
 
-displayTasks();
-
-if (thirdTask) {
-    removeTask(thirdTask.id);
+if (secondTask) {
+    updateTaskStatus(secondTask.id, "completed");
+    addSpentTime(secondTask.id, 30);
 }
 
-addTask(
-    "Learn Git",
-    "low",
-    30
-);
+if (fourthTask) {
+    updateTaskStatus(fourthTask.id, "in-progress");
+    addSpentTime(fourthTask.id, 25);
+}
 
-const matches = searchTasks("Practice");
-const noMatches = searchTasks("Learn");
-
-console.log("Tasks matching 'Practice':");
-displayTasks(matches);
-console.log("Tasks matching 'Learn':");
-displayTasks(noMatches);
-
-console.log("Sorted tasks:");
-displayTasks(getSortedTasks());
-
-console.log("Pending tasks:");
-displayTasks(getPendingTasks());
-
-const completedTasks = filterTasks(
-    (task) => task.status === "completed"
-);
-
-const highPriorityTasks = filterTasks(
-    (task) => task.priority === "high"
-);
-
-console.log("Completed tasks:");
-displayTasks(completedTasks);
-
-
-console.log("High priority tasks:");
-displayTasks(highPriorityTasks);
-
-displayStatistics();
-
-const backup = getBackup();
-console.log("Backup tasks:")
-displayTasks(backup);
-
-console.log("Tasks sorted by priority");
-displayTasks(getTasksSortedByPriority());
+renderTasks();
+renderStatistics();
