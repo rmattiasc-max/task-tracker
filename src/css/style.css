@@ -67,7 +67,9 @@ textarea { resize: vertical; }
 #task-form { display: grid; gap: 16px; margin-top: 16px; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .form-error { color: #a51d2d; }
+.form-success { color: #2456ce; }
 .form-error:empty { display: none; }
+.form-success:empty { display: none; }
 .site-footer { padding-block: 12px 32px; color: var(--muted); font-size: .8rem; }
 .skip-link { position: absolute; top: 8px; left: 8px; transform: translateY(-200%); padding: 10px; background: white; color: var(--primary); z-index: 10; }
 .skip-link:focus { transform: none; }
