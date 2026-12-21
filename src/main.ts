@@ -21,6 +21,13 @@ type Task = {
 
 type TaskFilter = (task: Task) => boolean;
 
+interface UserPreferences {
+    search: string;
+    status: string;
+    priority: string;
+    sort: string;
+}
+
 // ========================================
 // Data
 // ========================================
@@ -32,9 +39,132 @@ const titleMaxLength = 80;
 
 let editingTaskId: string | null = null;
 
+const STORAGE_KEY = "task-tracker-tasks";
+const PREFERENCES_STORAGE_KEY = "task-tracker-preferences";
+const LAST_SAVED_STORAGE_KEY = "task-tracker-last-saved";
+
+const EXPORT_FILE_NAME = "task-tracker-backup.json";
+
 // ========================================
 // Application logic
 // ========================================
+
+// Storage
+
+function saveTasks(): void {
+    try {
+        const json = JSON.stringify(tasks);
+        localStorage.setItem(STORAGE_KEY, json);
+
+        const date = new Date().toISOString();
+        localStorage.setItem(LAST_SAVED_STORAGE_KEY, date);
+    } catch (error) {
+        console.log('Could not save tasks:', error);
+    }
+}
+
+function loadTasks(): Task[] {
+    try {
+        const json = localStorage.getItem(STORAGE_KEY);
+
+        if (json === null) {
+            return [];
+        }
+
+        const parsedTasks: unknown = JSON.parse(json);
+
+        if (!Array.isArray(parsedTasks)) {
+            throw new Error("Stored tasks must be an array");
+        }
+
+        return parsedTasks;
+    } catch (error) {
+        console.log("Could not load tasks:", error);
+
+        return [];
+    }
+}
+
+function savePreferences(): void {
+    try {
+        const searchInput = document.querySelector<HTMLInputElement>("#task-search");
+        const statusFilter = document.querySelector<HTMLSelectElement>("#status-filter");
+        const priorityFilter = document.querySelector<HTMLSelectElement>("#priority-filter");
+        const sortOrderFilter = document.querySelector<HTMLSelectElement>("#sort-order");
+
+        const userPreferences = { search: "", status: "all", priority: "all", sort: "default" };
+
+        if (searchInput) {
+            userPreferences.search = searchInput.value;
+        }
+        if (statusFilter) {
+            userPreferences.status = statusFilter.value;
+        }
+        if (priorityFilter) {
+            userPreferences.priority = priorityFilter.value;
+        }
+        if (sortOrderFilter) {
+            userPreferences.sort = sortOrderFilter.value;
+        }
+
+        const json = JSON.stringify(userPreferences);
+        localStorage.setItem(PREFERENCES_STORAGE_KEY, json);
+    } catch (error) {
+        console.log("Could not save preferences:", error);
+    }
+}
+
+function loadPreferences(): void {
+    try {
+        const json = localStorage.getItem(PREFERENCES_STORAGE_KEY);
+        if (json === null) {
+            return;
+        }
+
+        const userPreferences: UserPreferences = JSON.parse(json);
+        if (!validateUserPreferences(userPreferences)) {
+            return;
+        }
+
+        const searchInput = document.querySelector<HTMLInputElement>("#task-search");
+        const statusFilter = document.querySelector<HTMLSelectElement>("#status-filter");
+        const priorityFilter = document.querySelector<HTMLSelectElement>("#priority-filter");
+        const sortOrderFilter = document.querySelector<HTMLSelectElement>("#sort-order");
+
+        if (searchInput) {
+            searchInput.value = userPreferences.search;
+        }
+        if (statusFilter) {
+            statusFilter.value = userPreferences.status;
+        }
+        if (priorityFilter) {
+            priorityFilter.value = userPreferences.priority;
+        }
+        if (sortOrderFilter) {
+            sortOrderFilter.value = userPreferences.sort;
+        }
+    } catch (error) {
+        console.log("Could not load user preferences:", error);
+    }
+}
+
+function validateUserPreferences(userPreferences: any) {
+    if (
+        typeof userPreferences !== 'object' ||
+        !('search' in userPreferences) ||
+        typeof userPreferences.search !== 'string' ||
+        !('status' in userPreferences) ||
+        !['all', 'todo', 'in-progress', 'completed'].includes(userPreferences.status) ||
+        !('priority' in userPreferences) ||
+        !['all', 'low', 'medium', 'high'].includes(userPreferences.priority) ||
+        !('sort' in userPreferences) ||
+        !['default', 'title', 'priority'].includes(userPreferences.sort)
+    ) {
+        return false;
+    }
+
+    return true;
+}
 
 // Check if a task exists
 function taskExists(title: string): boolean {
@@ -51,7 +181,7 @@ function addTask(
 ): Task | undefined {
     const trimmedTitle = title.trim();
 
-    const validationError = validateTask(trimmedTitle, estimatedMinutes);
+    const validationError = validateTask(trimmedTitle, estimatedMinutes, priority);
     if (validationError !== null) {
         return undefined;
     }
@@ -70,6 +200,7 @@ function addTask(
 
     tasks.push(task);
     console.log(`Task added: ${trimmedTitle}`);
+    saveTasks();
 
     return task;
 }
@@ -85,6 +216,7 @@ function removeTask(id: string): void {
 
     const title = tasks[index].title;
     tasks.splice(index, 1);
+    saveTasks();
 
     console.log(`Task removed: ${title}`);
 
@@ -114,7 +246,7 @@ function updateTask(
 
     const trimmedTitle = title.trim();
 
-    const validationError = validateTask(trimmedTitle, estimatedMinutes);
+    const validationError = validateTask(trimmedTitle, estimatedMinutes, priority);
     if (validationError !== null) {
         ;
     }
@@ -124,6 +256,8 @@ function updateTask(
     task.estimatedMinutes = estimatedMinutes;
     task.description = description;
     task.dueDate = dueDate || undefined;
+
+    saveTasks();
 
     console.log("Task has been updated");
 }
@@ -141,6 +275,8 @@ function updateTaskStatus(
     }
 
     task.status = status;
+    saveTasks();
+
     console.log(`Updated task '${task.title}': ${status}`);
 }
 
@@ -163,6 +299,7 @@ function addSpentTime(id: string, minutes: number): void {
     }
 
     task.spentMinutes += minutes;
+    saveTasks();
 
     console.log(`Added ${minutes} spent minutes to task '${task.title}'!`);
 }
@@ -592,11 +729,11 @@ function openTaskForm(task?: Task): void {
     const taskDescriptionLengthElement = document.querySelector("#task-description-length-message");
 
     if (taskTitleLengthElement) {
-        taskTitleLengthElement.textContent = `${titleInput.value.length} / ${titleMaxLength} characters`   
+        taskTitleLengthElement.textContent = `${titleInput.value.length} / ${titleMaxLength} characters`
     }
 
     if (taskDescriptionLengthElement) {
-        taskDescriptionLengthElement.textContent = `${descriptionInput.value.length} / ${descriptionMaxLength} characters`   
+        taskDescriptionLengthElement.textContent = `${descriptionInput.value.length} / ${descriptionMaxLength} characters`
     }
 
     formSection.showModal();
@@ -641,6 +778,32 @@ function renderTasks(taskList: Task[] = tasks): void {
     const taskCount = document.querySelector("#task-count");
 
     if (taskCount) taskCount.textContent = `${getTaskCount(taskList)} tasks`;
+
+    const tasksSaveDate = document.querySelector("#tasks-save-date");
+    const savedDate = localStorage.getItem(LAST_SAVED_STORAGE_KEY);
+
+    if (tasksSaveDate) {
+        tasksSaveDate.textContent = savedDate !== null ? `Tasks last saved ${new Date(savedDate).toLocaleString("sv-SE")}` : "Tasks have not been saved.";
+    }
+
+    if (taskList.length !== 0) {
+        const exportButton = document.createElement("a");
+        exportButton.classList.add("button");
+        exportButton.textContent = "Export tasks";
+        exportButton.style = "text-decoration: none;";
+        exportButton.addEventListener("click", () => {
+            const json = JSON.stringify(tasks);
+            const blob = new Blob([json]);
+            const objectUrl = URL.createObjectURL(blob);
+
+            exportButton.href = objectUrl;
+            exportButton.download = EXPORT_FILE_NAME;
+
+            setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+        });
+
+        taskListElement.append(exportButton);
+    }
 }
 
 function renderStatistics(): void {
@@ -673,6 +836,7 @@ function renderStatistics(): void {
 }
 
 function renderApp(): void {
+    savePreferences();
     renderTasks(getVisibleTasks());
     renderStatistics();
 }
@@ -690,15 +854,31 @@ function initializeFormEvents(): void {
     const priorityInput = document.querySelector<HTMLSelectElement>("#task-priority");
     const estimatedMinutesInput = document.querySelector<HTMLInputElement>("#task-estimated-minutes");
     const cancelTaskButton = document.querySelector<HTMLButtonElement>("#cancel-task-button");
+    const clearTasksButton = document.querySelector("#clear-tasks-button")
+
+    if (clearTasksButton) {
+        clearTasksButton.addEventListener("click", () => {
+            const confirmed = confirm("Are you sure you want to clear all tasks?");
+
+            if (!confirmed) {
+                return;
+            }
+
+            clearTasks();
+            saveTasks();
+
+            renderApp();
+        });
+    }
 
     if (newTaskButton && formSection) {
         newTaskButton.disabled = false;
         newTaskButton.addEventListener("click", () => openTaskForm());
-        addEventListener("keydown", (event) => { 
+        addEventListener("keydown", (event) => {
             if (event.key === "Escape" && formSection.open) {
                 closeTaskForm();
             }
-         })
+        })
     }
 
     if (cancelTaskButton) {
@@ -720,21 +900,20 @@ function initializeFormEvents(): void {
             const priority = priorityInput.value;
             const estimatedMinutes = estimatedMinutesInput.valueAsNumber;
 
-            // Validate priority
+            // Validate task
+            const validationError = validateTask(title, estimatedMinutes, description);
+
+            if (validationError !== null) {
+                showFormError(validationError);
+                return;
+            }
+
             if (
                 priority !== "low" &&
                 priority !== "medium" &&
                 priority !== "high"
             ) {
                 showFormError("Invalid priority");
-                return;
-            }
-
-            // validate task
-            const validationError = validateTask(title, estimatedMinutes, description);
-
-            if (validationError !== null) {
-                showFormError(validationError);
                 return;
             }
 
@@ -777,8 +956,8 @@ function initializeFormEvents(): void {
         })
 
         const taskTitleLengthElement = document.querySelector("#task-title-length-message");
-        const taskDescriptionLengthElement = document.querySelector("#task-description-length-message"); 
-        
+        const taskDescriptionLengthElement = document.querySelector("#task-description-length-message");
+
         if (taskTitleLengthElement) {
             titleInput.addEventListener("keydown", () => taskTitleLengthElement.textContent = `${titleInput.value.length} / ${titleMaxLength} characters`);
         }
@@ -795,6 +974,7 @@ function initializeEvents(): void {
     const priorityFilter = document.querySelector<HTMLSelectElement>("#priority-filter");
     const sortOrderFilter = document.querySelector<HTMLSelectElement>("#sort-order");
     const resetFiltersButton = document.querySelector<HTMLButtonElement>("#reset-filters-button");
+    const fileInput = document.querySelector<HTMLInputElement>("#file-input");
 
     if (resetFiltersButton) {
         resetFiltersButton.disabled = false;
@@ -826,14 +1006,90 @@ function initializeEvents(): void {
         sortOrderFilter.addEventListener("change", renderApp);
     }
 
+    if (fileInput) {
+        fileInput.addEventListener("change", async () => {
+            try {
+                const file = fileInput.files?.[0];
+                const json = await file?.text();
+                if (!json) return;
+
+                const data = JSON.parse(json);
+
+                if (validateImportedTasks(data)) {
+                    const confirmed = confirm("Are you sure you want to replace all tasks with imported tasks?");
+
+                    if (!confirmed) {
+                        return;
+                    }
+
+                    clearTasks();
+                    tasks.push(...data);
+                    
+                    saveTasks();
+                    renderApp();
+                }
+            } catch (error) {
+                console.log("Could not import tasks:", error);
+            }
+        });
+    }
+
     initializeFormEvents();
 }
 
+function validateImportedTasks(data: Task[]): data is Task[] {
+    const isObjectsArray = Array.isArray(data) && data.every((item) => typeof item === "object");
+    if (!isObjectsArray) {
+        throw new Error("Invalid data format.");
+    }
+
+    const hasRequiredProperties = data.every((item) =>
+        "id" in item && typeof item.id === "string" && !("description" in item) || typeof item.description === "string" &&
+        "title" in item && typeof item.title === "string" && "status" in item &&
+        "priority" in item && "estimatedMinutes" in item && typeof item.estimatedMinutes === "number" &&
+        "spentMinutes" in item && typeof item.spentMinutes === "number" && "createdAt" in item);
+
+    if (!hasRequiredProperties) {
+        throw new Error("Missing required properties.");
+    }
+
+    const hasValidValues = data.every((item) =>
+        validateTask(item.title, item.estimatedMinutes, item.description) === null && Number.isFinite(item.spentMinutes)
+        && item.spentMinutes >= 0 && ['todo', "in-progress", "completed"].includes(item.status) && ['low', "medium", "high"].includes(item.priority) &&
+        Number.isFinite(new Date(item.createdAt).getTime()) && (item.dueDate === undefined || Number.isFinite(new Date(item.dueDate).getTime())));
+
+    if (!hasValidValues) {
+        throw new Error("Non-valid property values.");
+    }
+
+    const ids = data.map((item) => item.id);
+
+    for (let i = 0; i < ids.length - 1; i++) {
+        for (let j = i + 1; j < ids.length; j++) {
+            if (ids[i] === ids[j]) {
+                throw new Error("Non-unique task ids.");
+            }
+        }
+    }
+
+    return true;
+}
+
+/*     id: string,
+    title: string,
+    description?: string,
+    priority: Priority,
+    status: TaskStatus,
+    estimatedMinutes: number,
+    spentMinutes: number,
+    createdAt: string,
+    dueDate?: string
+ */
 // ========================================
 // Application
 // ========================================
 
-const firstTask = addTask(
+/* const firstTask = addTask(
     "Learn TypeScript",
     "high",
     60,
@@ -863,8 +1119,9 @@ if (secondTask) {
 
 if (fourthTask) {
     updateTaskStatus(fourthTask.id, "completed");
-}
+} */
 
-
+tasks.push(...loadTasks());
+loadPreferences();
 initializeEvents();
 renderApp();
