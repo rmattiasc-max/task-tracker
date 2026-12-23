@@ -1,9 +1,54 @@
 import { getEditingTaskId } from './render.js';
 import { openTaskForm, closeTaskForm, showFormError, showFormSuccess, renderApp } from './render.js';
 import { saveTasks } from '../services/storage.js';
-import { addTask, clearTasks, getTaskById, updateTask } from '../features/tasks.js';
+import { addTask, clearTasks, getTaskById, updateTask, getTasks, initializeTasks } from '../features/tasks.js';
 import { validateTask, titleMaxLength, descriptionMaxLength } from '../utils/validation.js';
 import { addFileInputEventListener } from '../services/backup.js';
+import { fetchExampleTasks } from "../api.js";
+
+function initializeExampleTasksEvents(): void {
+    const button = document.querySelector<HTMLButtonElement>("#load-example-tasks-button");
+    
+    if (!button) return;
+    
+    button.addEventListener("click", async () => {
+        if (getTasks().length > 0) {
+            alert("There are already existing tasks!");
+            return;
+        }
+        button.disabled = true;
+
+        const spinner = document.createElement("span");
+        spinner.classList.add("spinner");
+        spinner.ariaLabel = "Loading";
+        spinner.role="status";
+        //const spinner = document.querySelector<HTMLElement>('.spinner');
+        button.append(spinner);
+
+        try {
+            const exampleTasks = await fetchExampleTasks();
+
+            if (getTasks().length > 0) {
+                alert("There are already existing tasks!");
+                return;
+            }
+
+            if (!saveTasks(exampleTasks)) {
+                throw new Error("Could not save example tasks.");
+            }
+
+            initializeTasks(exampleTasks);
+            renderApp();
+            alert("Example tasks loaded successfully!");
+        } catch (error) {
+            console.error(error);
+        } finally {
+            spinner.remove()
+            button.disabled = false;
+            button.textContent = "Load example tasks";
+        }
+    });
+}
 
 function initializeFormEvents(): void {
     const newTaskButton = document.querySelector<HTMLButtonElement>("#new-task-button");
@@ -169,6 +214,7 @@ export function initializeEvents(): void {
     addFileInputEventListener();
 
     initializeFormEvents();
+    initializeExampleTasksEvents();
 }
 
 

@@ -29,7 +29,7 @@ export function validateTask(title: string, estimatedMinutes: number, descriptio
     return null;
 }
 
-export function validateImportedTasks(data: Task[]): data is Task[] {
+export function validateImportedTasks(data: unknown): data is Task[] {
     const isObjectsArray = Array.isArray(data) && data.every((item) => typeof item === "object");
     if (!isObjectsArray) {
         throw new Error("Invalid data format.");

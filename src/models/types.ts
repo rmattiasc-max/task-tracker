@@ -22,3 +22,10 @@ export interface UserPreferences {
     priority: string;
     sort: string;
 }
+
+export interface Todo {
+    userId: number;
+    id: number;
+    title: string,
+    completed: boolean
+  }
